@@ -2,13 +2,14 @@ name: Search CI
 on:
   pull_request:
     branches: [develop]
+    paths: ['android/**', 'feature/**', 'checks/**']
   push:
     branches: ['port/**']
 permissions:
   contents: read
 jobs:
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/port/PP-42-ios' && github.actor == github.repository_owner
+    if: github.event_name == 'push' && !github.event.created && !github.event.deleted && github.ref == 'refs/heads/port/PP-42-ios' && github.actor == github.repository_owner
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -26,7 +27,7 @@ jobs:
               --body 'Synthetic port of PP-42. First push contains a deliberate regression to test CI feedback. Review events in this lab are simulated. Human approval is required for acceptance.'
           fi
   contract:
-    if: github.event_name == 'push' || startsWith(github.head_ref, 'feature/')
+    if: (github.event_name == 'push' && !github.event.created && !github.event.deleted) || startsWith(github.head_ref, 'feature/')
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
