@@ -1,0 +1,42 @@
+name: Port request
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: >-
+      github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'feature/PP-42-search'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Freeze inputs at squash commit
+        env:
+          PR: ${{ github.event.number }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          git diff --name-only HEAD^ HEAD
+          python3 - <<'PY'
+          import json, os, pathlib
+          read = lambda p: pathlib.Path(p).read_text()
+          payload = dict(source=os.environ["SHA"], pr=int(os.environ["PR"]),
+                         kotlin=read("android/Search.kt"), cases=json.loads(read("feature/cases.json")),
+                         contract=read("feature/PP-42.md"), harness=read("checks/main.swift"))
+          pathlib.Path("request.json").write_text(json.dumps(payload))
+          PY
+          echo "PP-42 · source PR #$PR · $SHA · Android to iOS" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: request
+          path: request.json
+          retention-days: 7

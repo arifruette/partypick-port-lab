@@ -1,0 +1,45 @@
+name: Search CI
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: ['port/**']
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/port/PP-42-ios' && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    timeout-minutes: 3
+    steps:
+      - name: Open one PR for this port
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          existing=$(gh pr list --state all --head port/PP-42-ios --base develop --json number --jq length)
+          if [ "$existing" = 0 ]; then
+            gh pr create --head port/PP-42-ios --base develop --title 'PP-42 · Swift nickname search' \
+              --body 'Synthetic port of PP-42. First push contains a deliberate regression to test CI feedback. Review events in this lab are simulated. Human approval is required for acceptance.'
+          fi
+  contract:
+    if: github.event_name == 'push' || startsWith(github.head_ref, 'feature/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test compiler and behavior
+        env:
+          SOURCE_ONLY: ${{ github.event_name == 'pull_request' }}
+        run: python3 checks/test.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && hashFiles('feedback.json') != ''
+        with:
+          path: feedback.json
+          name: feedback
+          retention-days: 7
