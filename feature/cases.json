@@ -1,0 +1,86 @@
+[
+  {
+    "id": "substring",
+    "query": "fox",
+    "players": [
+      "Foxie",
+      "Bear",
+      "RedFox"
+    ],
+    "expected": [
+      "Foxie",
+      "RedFox"
+    ]
+  },
+  {
+    "id": "cyrillic",
+    "query": "ЛиС",
+    "players": [
+      "Лиса",
+      "РыжийЛис",
+      "Волк"
+    ],
+    "expected": [
+      "Лиса",
+      "РыжийЛис"
+    ]
+  },
+  {
+    "id": "trim",
+    "query": "  Fox ",
+    "players": [
+      "Fox",
+      "bear"
+    ],
+    "expected": [
+      "Fox"
+    ]
+  },
+  {
+    "id": "missing",
+    "query": "owl",
+    "players": [
+      "cat"
+    ],
+    "expected": []
+  },
+  {
+    "id": "blank",
+    "query": " \t ",
+    "players": [
+      "A",
+      "B"
+    ],
+    "expected": []
+  },
+  {
+    "id": "empty",
+    "query": "",
+    "players": [
+      "A",
+      "A"
+    ],
+    "expected": []
+  },
+  {
+    "id": "duplicates",
+    "query": "a",
+    "players": [
+      "X",
+      "A",
+      "a",
+      "A"
+    ],
+    "expected": [
+      "A",
+      "a",
+      "A"
+    ]
+  },
+  {
+    "id": "no players",
+    "query": "abc",
+    "players": [],
+    "expected": []
+  }
+]
