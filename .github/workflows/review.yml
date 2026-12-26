@@ -4,6 +4,7 @@ on:
     types: [submitted]
 permissions:
   pull-requests: read
+  contents: read
 jobs:
   collect:
     if: >-
@@ -16,18 +17,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
       - name: Capture review and inline context as data
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REVIEW: ${{ github.event.review.id }}
         run: |
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews/$REVIEW/comments" > comments.json
-          jq --slurpfile threads comments.json '{
-            pr: .pull_request.number, review: .review.id, head: .review.commit_id,
-            reviewer: .review.user.login, summary: .review.body,
-            comments: [$threads[0][][] | {id,path,line,side,body,diff_hunk}]
-          }' "$GITHUB_EVENT_PATH" > review.json
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/comments" > comments.json
+          jq --slurpfile threads comments.json -f lab/review.jq "$GITHUB_EVENT_PATH" > review.json
           jq -r '"PR #\(.pr) · review \(.review) · inline comments: \(.comments | length)"' review.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

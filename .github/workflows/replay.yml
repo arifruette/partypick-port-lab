@@ -1,0 +1,41 @@
+name: Replay synthetic feedback
+on:
+  push:
+    branches: [chore/lab-automation]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Recover original review location after the fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/2/reviews/6516118353" |
+            jq '{pull_request:{number:2},review:.}' > event.json
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/2/comments" > comments.json
+          jq --slurpfile threads comments.json -f lab/review.jq event.json > review.json
+          jq -e '.comments | length == 1 and .[0].line == 6 and .[0].side == "RIGHT" and .[0].path == "ios/Search.swift"' review.json
+          jq -r '.comments[] | "Recovered: \(.path):\(.line) \(.side)"' review.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Test worker scripts for syntax errors
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem lab/*.ps1) {
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$null,[ref]$errors)
+            if ($errors) {throw $errors}
+          }
+      - name: Replay the fixed Swift commit on top of current develop tooling
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ios
+          gh api 'repos/{owner}/{repo}/contents/ios/Search.swift?ref=75b7eb361d95be330abddbdcc5a474dc85b3685f' --jq .content | base64 -d > ios/Search.swift
+          python3 checks/test.py
