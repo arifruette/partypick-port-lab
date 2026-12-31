@@ -10,7 +10,8 @@ jobs:
     if: >-
       github.event.pull_request.merged &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'feature/PP-42-search'
+      (github.event.pull_request.head.ref == 'feature/PP-42-search' ||
+       startsWith(github.event.pull_request.head.ref, 'feature/PP-42-search-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -23,7 +24,9 @@ jobs:
         env:
           PR: ${{ github.event.number }}
           SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
+          [[ "$SOURCE_BRANCH" =~ ^feature/PP-42-search(-[1-9][0-9]*)?$ ]]
           test "$(git rev-parse HEAD)" = "$SHA"
           git diff --name-only HEAD^ HEAD
           python3 - <<'PY'

@@ -1,15 +1,19 @@
 # Explicitly scoped to one synthetic feature. Never runs code from PR or artifacts locally.
-param([ValidateSet("start","repair","review")][string]$Mode="start",[switch]$InjectFault)
+param(
+    [ValidateSet('start','repair','review')][string]$Mode='start',
+    [ValidateRange(1,2147483647)][int]$SourcePr=1,
+    [switch]$InjectFault
+)
 . "$PSScriptRoot/api.ps1"
 . "$PSScriptRoot/artifacts.ps1"
-$branch='port/PP-42-ios'
+$branch=Get-LabPortBranch $SourcePr
 $path='ios/Search.swift'
-$src=Invoke-LabApi 'pulls/1'
-if (!$src.merged -or $src.head.ref -ne 'feature/PP-42-search' -or $src.head.repo.full_name -ne $slug -or $src.base.ref -ne 'develop') {throw 'Expected merged source PR'}
+$src=Invoke-LabApi "pulls/$SourcePr"
+if (!$src.merged -or $src.head.ref -cnotmatch '^feature/PP-42-search(-[1-9][0-9]*)?$' -or $src.head.repo.full_name -ne $slug -or $src.base.ref -ne 'develop') {throw 'Expected merged source PR'}
 $run=Wait-LabRun port pull_request $src.head.sha
 if ($run.conclusion -ne 'success') {throw 'Missing source receipt'}
 $request=Read-LabArtifact $run request
-if ($request.source -ne $src.merge_commit_sha -or $request.pr -ne 1) {throw 'Invalid receipt'}
+if ($request.source -ne $src.merge_commit_sha -or $request.pr -ne $SourcePr) {throw 'Invalid receipt'}
 $root=$request.source
 $target=Join-Path $PSScriptRoot ".."
 $OutputEncoding=[Text.UTF8Encoding]::new($false)
@@ -61,7 +65,7 @@ $($payload | ConvertTo-Json -Compress -Depth 20)
     return $published.commit.sha
 }
 if ($Mode -eq 'start') {
-    $existing=Invoke-LabApi "git/matching-refs/heads/$branch"
+    $existing=Invoke-LabApi "git/matching-refs/heads/$branch" | Where-Object ref -ceq "refs/heads/$branch"
     if (!$existing) { $null=Invoke-LabApi 'git/refs' POST @{ref="refs/heads/$branch";sha=$root} }
     if ((Get-BranchTip) -ne $root) { throw 'Already started. Use repair or review.' }
     $tip=Submit-Revision generate $root $null

@@ -15,3 +15,8 @@ function Invoke-LabApi([string]$path,[string]$method='GET',$data=$null) {
   Invoke-RestMethod @argsApi
 }
 if ((Invoke-LabApi '/user').login -cne $owner) {throw 'Incorrect user'}
+
+function Get-LabPortBranch([int]$number) {
+  if ($number -eq 1) {return 'port/PP-42-ios'}
+  return "port/PP-42-ios-pr-$number"
+}

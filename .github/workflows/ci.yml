@@ -9,8 +9,14 @@ permissions:
   contents: read
 jobs:
   publish:
-    if: github.event_name == 'push' && !github.event.created && !github.event.deleted && github.ref == 'refs/heads/port/PP-42-ios' && github.actor == github.repository_owner
+    if: >-
+      github.event_name == 'push' && !github.event.created && !github.event.deleted &&
+      (github.ref == 'refs/heads/port/PP-42-ios' || startsWith(github.ref, 'refs/heads/port/PP-42-ios-pr-')) &&
+      github.actor == github.repository_owner
     runs-on: ubuntu-24.04
+    concurrency:
+      group: port-pr-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: write
@@ -21,10 +27,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          existing=$(gh pr list --state all --head port/PP-42-ios --base develop --json number --jq length)
+          [[ "$GITHUB_REF_NAME" =~ ^port/PP-42-ios(-pr-[1-9][0-9]*)?$ ]]
+          existing=$(gh pr list --state all --head "$GITHUB_REF_NAME" --base develop --json number --jq length)
           if [ "$existing" = 0 ]; then
-            gh pr create --head port/PP-42-ios --base develop --title 'PP-42 · Swift nickname search' \
-              --body 'Synthetic port of PP-42. First push contains a deliberate regression to test CI feedback. Review events in this lab are simulated. Human approval is required for acceptance.'
+            gh pr create --head "$GITHUB_REF_NAME" --base develop --title 'PP-42 · Swift nickname search' \
+              --body 'Synthetic port of PP-42. See the contract checks for Kotlin and Swift results. Human approval is required for acceptance.'
           fi
   contract:
     if: (github.event_name == 'push' && !github.event.created && !github.event.deleted) || startsWith(github.head_ref, 'feature/')
