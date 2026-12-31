@@ -17,7 +17,9 @@ function Read-LabArtifact($run, [string]$key) {
 }
 function Wait-LabRun([string]$workflow,[string]$event,[string]$sha) {
     for ($i=0;$i -lt 40;$i++) {
-        $runs=(Invoke-LabApi "actions/workflows/$workflow.yml/runs?event=$event&per_page=20").workflow_runs
+        $query="event=$event&per_page=20"
+        if ($sha) {$query+="&head_sha=$sha"}
+        $runs=(Invoke-LabApi "actions/workflows/$workflow.yml/runs?$query").workflow_runs
         $r = $runs | Where-Object { !$sha -or $_.head_sha -eq $sha } | Select-Object -First 1
         if ($r -and $r.status -eq 'completed') {Write-Host "$($r.html_url) $($r.conclusion)"; return $r}
         Start-Sleep 5

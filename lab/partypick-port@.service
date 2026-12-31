@@ -1,0 +1,17 @@
+[Unit]
+Description=PartyPick port watcher for source PR #%i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=partypick
+WorkingDirectory=/home/partypick/partypick-port-lab
+Environment=PATH=/home/partypick/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env pwsh -NoProfile -NonInteractive -File /home/partypick/partypick-port-lab/lab/watch.ps1 -SourcePr %i -Continuous
+Restart=on-failure
+RestartSec=30s
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
