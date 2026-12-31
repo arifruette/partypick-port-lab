@@ -82,5 +82,17 @@
     "query": "abc",
     "players": [],
     "expected": []
+  },
+  {
+    "id": "handle prefix",
+    "query": "  @FoX ",
+    "players": ["Foxie", "Bear", "RedFox"],
+    "expected": ["Foxie", "RedFox"]
+  },
+  {
+    "id": "empty handle",
+    "query": " @ ",
+    "players": ["@Foxie", "RedFox"],
+    "expected": []
   }
 ]
