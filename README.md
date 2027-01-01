@@ -46,6 +46,8 @@ sudo journalctl -u partypick-port@5.service -f
 
 After the source PR is merged, GitHub Actions records the request. The VPS watcher produces the Swift revision and follows checks and owner review events. GitHub Actions opens the port PR and runs the compilers. Closing the port PR ends that watcher instance. To exercise CI repair in a disposable run, start `lab/watch.ps1 -SourcePr 5 -Continuous -InjectFault` in the foreground under the same account before merging the source PR.
 
+To run a separate Copilot trial, install GitHub Copilot CLI and set `PARTYPICK_PORT_AGENT=copilot` on the watcher instance for its source PR. Use `copilot login --device-code` under `partypick`, or set `PARTYPICK_COPILOT_USE_GH_LOGIN=1` to reuse a GitHub CLI OAuth login with Copilot access. The same source receipt, review handling, and contract checks apply to either agent.
+
 ## Known limits
 
 Only a single trusted reviewer, feature, direction and target file are supported. The agent consumes structured feedback as untrusted data. A text filter alone cannot prove generated code safe. Compile only on isolated runners with no secrets. A production worker needs durable deduplication, separate scoped app credentials, trusted reviewer checks, atomic branch updates and mandatory review protection. Never connect a public PR directly to a privileged local runner.
