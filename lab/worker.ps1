@@ -6,6 +6,9 @@ param(
 )
 . "$PSScriptRoot/api.ps1"
 . "$PSScriptRoot/artifacts.ps1"
+$provider=$env:PARTYPICK_PORT_AGENT
+if (!$provider) {$provider='codex'}
+if ($provider -notin 'codex','copilot') {throw 'Choose codex or copilot in PARTYPICK_PORT_AGENT'}
 $branch=Get-LabPortBranch $SourcePr
 $path='ios/Search.swift'
 $src=Invoke-LabApi "pulls/$SourcePr"
@@ -42,8 +45,20 @@ $($payload | ConvertTo-Json -Compress -Depth 20)
 "@
     $result=Join-Path $cache "$phase-$head.swift"
     $prompt | Set-Content -LiteralPath "$result.prompt.txt" -Encoding utf8
-    $prompt | codex exec -C $target --ephemeral --no-subagents --sandbox read-only -c 'model_reasoning_effort="low"' -o $result - 1>$null 2>"$result.log"
-    if ($LASTEXITCODE -ne 0) {throw "Codex error; see $result.log"}
+    if ($provider -eq 'copilot') {
+        $previousToken=$env:COPILOT_GITHUB_TOKEN
+        try {
+            if ($env:PARTYPICK_COPILOT_USE_GH_LOGIN -eq '1') {
+                $env:COPILOT_GITHUB_TOKEN=$script:credential.password
+            }
+            $prompt | copilot --prompt 'Generate the Swift file as described in the input.' --silent --no-ask-user --no-custom-instructions --disable-builtin-mcps --deny-tool='*' --no-auto-update 1>$result 2>"$result.log"
+        } finally {
+            $env:COPILOT_GITHUB_TOKEN=$previousToken
+        }
+    } else {
+        $prompt | codex exec -C $target --ephemeral --no-subagents --sandbox read-only -c 'model_reasoning_effort="low"' -o $result - 1>$null 2>"$result.log"
+    }
+    if ($LASTEXITCODE -ne 0) {throw "$provider error; see $result.log"}
     $code=(Get-Content -LiteralPath $result -Raw).Trim() + "`n"
     if ($code.Length -gt 3000 -or $code -notmatch 'func search\(' -or $code -match '(?im)^(?!import Foundation$)import |Process\s*\(|URLSession|FileManager|#if|@main|```') {throw 'Inspect unexpected model output'}
     if ($phase -eq 'generate' -and $InjectFault) {
@@ -61,7 +76,7 @@ $($payload | ConvertTo-Json -Compress -Depth 20)
     }
     $commit.content=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($code))
     $published=Invoke-LabApi "contents/$path" PUT $commit
-    Write-Host "$phase $($published.commit.html_url)"
+    Write-Host "$provider $phase $($published.commit.html_url)"
     return $published.commit.sha
 }
 if ($Mode -eq 'start') {
